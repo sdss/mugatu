@@ -25,7 +25,17 @@ Reference
 .. toctree::
    :maxdepth: 1
 
-   api
+  mugatu modules <modules>
+
+
+Examples
+--------
+
+.. toctree::
+   :maxdepth: 15
+
+   Mugatu examples <example>
+   Commissioning design Examples <commissioning_design_example_all_skies>
 
 
 Indices and tables

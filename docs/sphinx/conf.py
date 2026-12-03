@@ -24,7 +24,7 @@ except ModuleNotFoundError:
 on_rtd = os.environ.get('READTHEDOCS') == 'True'
 
 # Sphinx template selected in cookiecutter and whether to use releases
-sphinx_template = 'alabaster'
+sphinx_template = 'sphinx_rtd_theme'
 use_releases = 'no'
 
 if sphinx_template == 'sphinx-bootstrap':
@@ -47,7 +47,7 @@ if sphinx_template == 'sphinx-bootstrap':
 # ones.
 extensions = ['sphinx.ext.autodoc', 'sphinx.ext.napoleon', 'sphinx.ext.autosummary',
               'sphinx.ext.todo', 'sphinx.ext.viewcode', 'sphinx.ext.mathjax',
-              'sphinx.ext.intersphinx']
+              'sphinx.ext.intersphinx', 'nbsphinx']
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ['_templates']
@@ -67,7 +67,7 @@ master_doc = 'index'
 
 # General information about the project.
 project = 'mugatu'
-copyright = '{0}, {1}'.format('2020', 'Ilija Medan')
+copyright = '{0}, {1}'.format('2022', 'Ilija Medan')
 author = 'Ilija Medan'
 
 # The version info for the project you're documenting, acts as replacement for
@@ -123,8 +123,10 @@ intersphinx_mapping = {'python': ('https://docs.python.org/3.6', None),
                        'astropy': ('http://docs.astropy.org/en/latest', None),
                        'numpy': ('http://docs.scipy.org/doc/numpy/', None)}
 
-autodoc_mock_imports = ['_tkinter']
+autodoc_mock_imports = ['_tkinter', 'sdssdb', 'robostrategy', "sdss_kaiju", "kaiju"]
 autodoc_member_order = 'groupwise'
+
+nbsphinx_execute = 'never'
 
 napoleon_use_rtype = False
 napoleon_use_ivar = True
@@ -249,6 +251,13 @@ elif sphinx_template == 'alabaster':
     }
 
     html_css_files += ["custom.css"]
+elif sphinx_template == 'sphinx_rtd_theme':
+    html_theme = 'sphinx_rtd_theme'
+    html_logo = '_static/sdssv_logo.png'
+    html_theme_options = {
+        'logo_only': False,
+        'display_version': False,
+    }
 
 html_favicon = './_static/favicon_sdssv.ico'
 

@@ -18,17 +18,17 @@ from coordio.utils import (radec2wokxy, wokxy2radec,
 fmagloss = Moffat2dInterp()
 
 try:
-    from sdssdb.peewee.sdss5db import database
+    from sdssdb.peewee.sdss6db import database
     database.set_profile('operations')
     _database = True
 except:
     _database = False
 
-from sdssdb.peewee.sdss5db.targetdb import Carton, Category, Magnitude, CartonToTarget, Target
-from sdssdb.peewee.sdss5db.targetdb import DesignMode as DesignModeDB
-from sdssdb.peewee.sdss5db import catalogdb
-from sdssdb.peewee.sdss5db import targetdb
-from sdssdb.peewee.sdss5db import opsdb
+from sdssdb.peewee.sdss6db.targetdb import Carton, Category, Magnitude, CartonToTarget, Target
+from sdssdb.peewee.sdss6db.targetdb import DesignMode as DesignModeDB
+from sdssdb.peewee.sdss6db import catalogdb
+from sdssdb.peewee.sdss6db import targetdb
+from sdssdb.peewee.sdss6db import opsdb
 
 
 def ang_sep(ra1, dec1, ra2, dec2):
@@ -509,7 +509,7 @@ def adjusted_brigh_neigh_mag(mag_bs, r, lunation):
 
 def build_brigh_neigh_query(check_type, instrument, mag_lim,
                             racen, deccen, observatory=None,
-                            version_catdb='1.0.0'):
+                            version_catdb='2.0.0'):
     """
     Builds the database query needed to run bright
     neighbor check
@@ -560,12 +560,12 @@ def build_brigh_neigh_query(check_type, instrument, mag_lim,
         r_search = 1.0
     if check_type == 'designmode':
         if instrument == 'BOSS':
-            cat = catalogdb.Gaia_DR3_g_lt_16
+            cat = catalogdb.Gaia_DR3
             ra_col = catalogdb.Catalog.ra
             dec_col = catalogdb.Catalog.dec
             ra_col_str = 'ra'
             dec_col_str = 'dec'
-            mag_col = catalogdb.Gaia_DR3_g_lt_16.phot_g_mean_mag
+            mag_col = catalogdb.Gaia_DR3.phot_g_mean_mag
             # run the query
             db_query_gaia = (catalogdb.Catalog.select(
                 ra_col,
@@ -577,9 +577,7 @@ def build_brigh_neigh_query(check_type, instrument, mag_lim,
                 .join(catalogdb.Version)
                 .switch(catalogdb.Catalog)
                 .join(catalogdb.CatalogToGaia_DR3)
-                .join(catalogdb.Gaia_DR3_g_lt_16,
-                      on=(catalogdb.Gaia_DR3_g_lt_16.source_id ==
-                          catalogdb.CatalogToGaia_DR3.target))
+                .join(catalogdb.Gaia_DR3)
                 .where((cat.cone_search(racen,
                                         deccen,
                                         r_search,
@@ -697,8 +695,8 @@ def build_brigh_neigh_query(check_type, instrument, mag_lim,
             db_query_results = (ras, decs, mags, catalogids, pmras, pmdecs)
     else:
         if instrument == 'BOSS':
-            carts = ['ops_tycho2_brightneighbors',
-                     'ops_gaia_brightneighbors']
+            carts = ['ops_bright_neighbors_tycho2',
+                     'ops_bright_neighbors_gaia']
             mag_col = targetdb.Magnitude.gaia_g
             # tycho query
             db_queryt = (targetdb.CartonToTarget.select(targetdb.Target.ra,
@@ -772,7 +770,7 @@ def build_brigh_neigh_query(check_type, instrument, mag_lim,
             pmdecs = np.append(pmdecsg,
                                pmdecst[tych_eval])
         else:
-            carts = ['ops_2mass_psc_brightneighbors']
+            carts = ['ops_bright_neighbor_2mass_psc']
             mag_col = targetdb.Magnitude.h
             # run the query
             db_query = (targetdb.CartonToTarget.select(targetdb.Target.ra,

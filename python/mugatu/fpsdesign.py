@@ -30,13 +30,13 @@ import robostrategy.obstime as obstime
 import coordio.time
 
 try:
-    from sdssdb.peewee.sdss5db import database
+    from sdssdb.peewee.sdss6db import database
     database.set_profile('operations')
     _database = True
 except:
     _database = False
 
-from sdssdb.peewee.sdss5db.targetdb import (Design, Field, Observatory,
+from sdssdb.peewee.sdss6db.targetdb import (Design, Field, Observatory,
                                             Assignment, Instrument, Target,
                                             Hole, CartonToTarget, Carton,
                                             Magnitude, Category, DesignToField,

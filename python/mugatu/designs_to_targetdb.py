@@ -3,16 +3,19 @@ import numpy as np
 import datetime
 import json
 import hashlib
+
+from astropy.io import fits
+
 from mugatu.exceptions import MugatuError, MugatuWarning
 
 try:
-    from sdssdb.peewee.sdss5db import database
+    from sdssdb.peewee.sdss6db import database
     database.set_profile('operations')
     _database = True
 except:
     _database = False
 
-from sdssdb.peewee.sdss5db import targetdb
+from sdssdb.peewee.sdss6db import targetdb
 from peewee import fn
 import mugatu
 
@@ -528,6 +531,92 @@ def make_design_assignments_targetdb(plan, fieldid, exposure, field_exposure,
     # return design_id if requested
     if return_design_id:
         return designDB.design_id
+
+
+def field_from_file(field_file, plan):
+    """
+    Create a field in targetdb from a fits file
+
+    field_file: str
+        Path to the fits file with the field information
+    plan: str
+        The robostrategy plan for the field
+    """
+    head = fits.open(field_file)[0].header
+    # association between catalogid and instrument
+    design_inst = fits.open(field_file)[1].data
+    # catalogid assignment for each fiber
+    design = fits.open(field_file)[2].data
+    # get list of designmodes
+    desmode_label = head['DESMODE']
+
+    racen = head['RACEN']
+    deccen = head['DECCEN']
+    pa = head['PA']
+    cadence = head['FCADENCE']
+    fieldid = head['FIELDID']
+    obs = head['OBS'].strip().upper()
+
+    ver_inst, created = targetdb.Version.create_or_get(plan=plan,
+                                                       target_selection=False,
+                                                       robostrategy=True,
+                                                       tag=tag)
+
+    obs_inst = obsDB.get(label=obs)
+    holes = (targetdb.Hole.select()
+                          .where(targetdb.Hole.observatory ==
+                                 obs_inst.pk))
+    
+    fiber_pks = {}
+    for hole in holes:
+        fiber_pks[hole.holeid] = hole.pk
+    
+    instr_pks = {}
+    instr_pks['BOSS'] = targetdb.Instrument.get(label='BOSS').pk
+    instr_pks['APOGEE'] = targetdb.Instrument.get(label='APOGEE').pk
+
+    make_design_field_targetdb(cadence=cadence,
+                                fieldid=fieldid,
+                                plan=ver_inst,
+                                racen=racen,
+                                deccen=deccen,
+                                position_angle=pa,
+                                observatory=obs_inst,
+                                slots_exposures=None)
+    
+    fieldid_inst = (targetdb.Field.select()
+                            .join(targetdb.Version)
+                            .switch(targetdb.Field)
+                            .join(targetdb.Cadence)
+                            .where((targetdb.Field.field_id == fieldid) &
+                                    (targetdb.Version.plan == plan) &
+                                    (targetdb.Cadence.label == cadence)))
+    
+    n_exp = head['NEXP']
+
+    roboIDs = design['robotID']
+    holeIDs = design['holeID']
+    desmode_label = desmode_labels[0]
+
+    for i in range(n_exp):
+        design_id = make_design_assignments_targetdb(
+            plan=ver_inst,
+            fieldid=fieldid_inst,
+            exposure=i,
+            field_exposure=i,  # safe to assume same for these?
+            desmode_label=desmode_label,
+            design_ids=design_inst['carton_to_target_pk'],
+            robotID=roboIDs,
+            holeID=holeIDs,
+            obsWavelength=design_inst['fiberType'],
+            carton=design_inst['carton'],
+            observatory=obs_inst,
+            targetdb_ver=None,
+            instr_pks=instr_pks,
+            cart_pks=None,
+            fiber_pks=fiber_pks,
+            idtype='carton_to_target',
+            return_design_id=True)
 
 
 class TargetdbFieldIDs(object):

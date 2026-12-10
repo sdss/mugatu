@@ -533,7 +533,7 @@ def make_design_assignments_targetdb(plan, fieldid, exposure, field_exposure,
         return designDB.design_id
 
 
-def field_from_file(field_file, plan):
+def field_from_file(field_file, plan, toggle=False):
     """
     Create a field in targetdb from a fits file
 
@@ -541,6 +541,8 @@ def field_from_file(field_file, plan):
         Path to the fits file with the field information
     plan: str
         The robostrategy plan for the field
+    toggle: boolean
+        Toggle between boss/apogee designs for the field. Default is False (i.e. do not toggle)
     """
     head = fits.open(field_file)[0].header
     # association between catalogid and instrument
@@ -598,25 +600,51 @@ def field_from_file(field_file, plan):
     holeIDs = design['holeID']
     desmode_label = desmode_labels[0]
 
+    if toggle:
+        design_inst2 = fits.open(field_file.replace(".fits", "_toggled.fits"))[1].data
+        design2 = fits.open(field_file.replace(".fits", "_toggled.fits"))[2].data
+        roboIDs2 = design2['robotID']
+        holeIDs2 = design2['holeID']
+
     for i in range(n_exp):
-        design_id = make_design_assignments_targetdb(
-            plan=ver_inst,
-            fieldid=fieldid_inst,
-            exposure=i,
-            field_exposure=i,  # safe to assume same for these?
-            desmode_label=desmode_label,
-            design_ids=design_inst['carton_to_target_pk'],
-            robotID=roboIDs,
-            holeID=holeIDs,
-            obsWavelength=design_inst['fiberType'],
-            carton=design_inst['carton'],
-            observatory=obs_inst,
-            targetdb_ver=None,
-            instr_pks=instr_pks,
-            cart_pks=None,
-            fiber_pks=fiber_pks,
-            idtype='carton_to_target',
-            return_design_id=True)
+        if toggle and i % 2 == 1:
+            design_id = make_design_assignments_targetdb(
+                plan=ver_inst,
+                fieldid=fieldid_inst,
+                exposure=i,
+                field_exposure=i,  # safe to assume same for these?
+                desmode_label=desmode_label,
+                design_ids=design_inst2['carton_to_target_pk'],
+                robotID=roboIDs2,
+                holeID=holeIDs2,
+                obsWavelength=design_inst2['fiberType'],
+                carton=design_inst2['carton'],
+                observatory=obs_inst,
+                targetdb_ver=None,
+                instr_pks=instr_pks,
+                cart_pks=None,
+                fiber_pks=fiber_pks,
+                idtype='carton_to_target',
+                return_design_id=True)
+        else:
+            design_id = make_design_assignments_targetdb(
+                plan=ver_inst,
+                fieldid=fieldid_inst,
+                exposure=i,
+                field_exposure=i,  # safe to assume same for these?
+                desmode_label=desmode_label,
+                design_ids=design_inst['carton_to_target_pk'],
+                robotID=roboIDs,
+                holeID=holeIDs,
+                obsWavelength=design_inst['fiberType'],
+                carton=design_inst['carton'],
+                observatory=obs_inst,
+                targetdb_ver=None,
+                instr_pks=instr_pks,
+                cart_pks=None,
+                fiber_pks=fiber_pks,
+                idtype='carton_to_target',
+                return_design_id=True)
 
 
 class TargetdbFieldIDs(object):

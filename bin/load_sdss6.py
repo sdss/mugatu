@@ -35,6 +35,10 @@ if __name__ == '__main__':
         if os.path.exists(file):
             field_from_file(file, plan=plan)
     else:
+        toggled = [f for f in files if "toggle" in f]
+        for t in toggled:
+            files.remove(t)
         for file in files:
             field_from_file(file, plan=plan)
-
+        for t in toggled:
+            field_from_file(t.replace("_toggled", ""), plan=plan, toggle=True)

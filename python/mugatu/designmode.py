@@ -509,7 +509,8 @@ def adjusted_brigh_neigh_mag(mag_bs, r, lunation):
 
 def build_brigh_neigh_query(check_type, instrument, mag_lim,
                             racen, deccen, observatory=None,
-                            version_catdb='2.0.0'):
+                            version_catdb='2.0.2',
+                            version_targdb='2.0.1'):
     """
     Builds the database query needed to run bright
     neighbor check
@@ -631,14 +632,15 @@ def build_brigh_neigh_query(check_type, instrument, mag_lim,
             pmrast = np.array(pmrast, dtype=np.float64)
             pmdecst = np.array(pmdecst, dtype=np.float64)
             magsg_tych = np.zeros(len(magsbt))
-            magsg_tych[magsbt != None] = (magsvt[magsbt != None] - 0.02051 -
-                                         0.2706 * (magsbt[magsbt != None] -
-                                                   magsvt[magsbt != None]) +
-                                         0.03394 * (magsbt[magsbt != None] -
-                                                    magsvt[magsbt != None]) ** 2 -
-                                         0.05937 * (magsbt[magsbt != None] -
-                                                    magsvt[magsbt != None]) ** 3)
-            magsg_tych[magsbt == None] = magsvt[magsbt == None] - 1
+            wfinite = np.isfinite(magsbt)
+            magsg_tych[wfinite] = (magsvt[wfinite] - 0.02051 -
+                                   0.2706 * (magsbt[wfinite] -
+                                             magsvt[wfinite]) +
+                                   0.03394 * (magsbt[wfinite] -
+                                              magsvt[wfinite]) ** 2 -
+                                   0.05937 * (magsbt[wfinite] -
+                                              magsvt[wfinite]) ** 3)
+            magsg_tych[~wfinite] = magsvt[~wfinite] - 1
             # set up the logic to only include tycho
             # stars not found in Gaia
             tych_in_gaia = np.isin(catalogidst, catalogidsg)
@@ -715,7 +717,7 @@ def build_brigh_neigh_query(check_type, instrument, mag_lim,
                                                                                     deccen,
                                                                                     r_search)) &
                                                        (targetdb.Carton.carton == carts[0]) &
-                                                       (targetdb.Version.plan >= version_catdb) &
+                                                       (targetdb.Version.plan >= version_targdb) &
                                                        (~(targetdb.Version.plan % '%-test'))))
             rast, decst, magst, catalogidst, pmrast, pmdecst = map(list, zip(*list(db_queryt.tuples())))
             rast = np.array(rast, dtype=np.float64)
@@ -743,7 +745,7 @@ def build_brigh_neigh_query(check_type, instrument, mag_lim,
                                                                                     deccen,
                                                                                     r_search)) &
                                                        (targetdb.Carton.carton == carts[1]) &
-                                                       (targetdb.Version.plan >= version_catdb) &
+                                                       (targetdb.Version.plan >= version_targdb) &
                                                        (~(targetdb.Version.plan % '%-test'))))
             rasg, decsg, magsg, catalogidsg, pmrasg, pmdecsg = map(list, zip(*list(db_queryg.tuples())))
             rasg = np.array(rasg, dtype=np.float64)
@@ -789,7 +791,7 @@ def build_brigh_neigh_query(check_type, instrument, mag_lim,
                                                                                    deccen,
                                                                                    r_search)) &
                                                       (targetdb.Carton.carton == carts[0]) &
-                                                      (targetdb.Version.plan >= version_catdb) &
+                                                      (targetdb.Version.plan >= version_targdb) &
                                                       (~(targetdb.Version.plan % '%-test'))))
             ras, decs, mags, catalogids, pmras, pmdecs = map(list, zip(*list(db_query.tuples())))
             ras = np.array(ras, dtype=np.float64)

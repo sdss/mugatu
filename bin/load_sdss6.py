@@ -4,7 +4,7 @@ import os
 import glob
 
 
-from sdssdb.peewee.sdss5db import targetdb
+from sdssdb.peewee.sdss6db import targetdb
 from mugatu.designs_to_targetdb import field_from_file
 from mugatu.exceptions import MugatuError, MugatuWarning
 

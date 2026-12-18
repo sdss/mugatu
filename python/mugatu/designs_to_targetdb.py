@@ -11,6 +11,7 @@ from mugatu.exceptions import MugatuError, MugatuWarning
 try:
     from sdssdb.peewee.sdss6db import database
     database.set_profile('operations')
+    database.become_admin()
     _database = True
 except:
     _database = False
@@ -533,7 +534,7 @@ def make_design_assignments_targetdb(plan, fieldid, exposure, field_exposure,
         return designDB.design_id
 
 
-def field_from_file(field_file, plan, toggle=False):
+def field_from_file(field_file, plan, toggle=False, dry=True, observatory="apo"):
     """
     Create a field in targetdb from a fits file
 
@@ -543,6 +544,11 @@ def field_from_file(field_file, plan, toggle=False):
         The robostrategy plan for the field
     toggle: boolean
         Toggle between boss/apogee designs for the field. Default is False (i.e. do not toggle)
+    dry: boolean
+        Whether to perform a dry run without loading designs. Default is True
+    observatory: str
+        The observatory name. Default is "apo"
+    
     """
     head = fits.open(field_file)[0].header
     # association between catalogid and instrument
@@ -559,11 +565,28 @@ def field_from_file(field_file, plan, toggle=False):
     fieldid = head['FIELDID']
     obs = head['OBS'].strip().upper()
 
-    ver_inst, created = targetdb.Version.create_or_get(plan=plan,
-                                                       target_selection=False,
-                                                       robostrategy=True,
-                                                       tag=tag)
+    if "_v" not in cadence:
+        cadence += "_v3"
 
+    if obs.lower() != observatory.lower():
+        return 
+
+    if not dry:
+        ver_inst, created = targetdb.Version.get_or_create(plan=plan,
+                                                           target_selection=False,
+                                                           robostrategy=True,
+                                                           tag=plan)
+    else:
+        try:
+            ver_inst = targetdb.Version.get(plan=plan,
+                                            target_selection=False,
+                                            robostrategy=True,
+                                            tag=plan)
+        except targetdb.Version.DoesNotExist:
+            ver_inst = None
+            # print(f"Version with plan={plan} and tag={plan} does not exist.")
+
+    obsDB = targetdb.Observatory()
     obs_inst = obsDB.get(label=obs)
     holes = (targetdb.Hole.select()
                           .where(targetdb.Hole.observatory ==
@@ -577,28 +600,37 @@ def field_from_file(field_file, plan, toggle=False):
     instr_pks['BOSS'] = targetdb.Instrument.get(label='BOSS').pk
     instr_pks['APOGEE'] = targetdb.Instrument.get(label='APOGEE').pk
 
-    make_design_field_targetdb(cadence=cadence,
-                                fieldid=fieldid,
-                                plan=ver_inst,
-                                racen=racen,
-                                deccen=deccen,
-                                position_angle=pa,
-                                observatory=obs_inst,
-                                slots_exposures=None)
-    
-    fieldid_inst = (targetdb.Field.select()
-                            .join(targetdb.Version)
-                            .switch(targetdb.Field)
-                            .join(targetdb.Cadence)
-                            .where((targetdb.Field.field_id == fieldid) &
-                                    (targetdb.Version.plan == plan) &
-                                    (targetdb.Cadence.label == cadence)))
-    
+    if not dry:
+        make_design_field_targetdb(cadence=cadence,
+                                   fieldid=fieldid,
+                                   plan=ver_inst,
+                                   racen=racen,
+                                   deccen=deccen,
+                                   position_angle=pa,
+                                   observatory=obs_inst,
+                                   slots_exposures=None)
+        
+        fieldid_inst = (targetdb.Field.select()
+                                .join(targetdb.Version)
+                                .switch(targetdb.Field)
+                                .join(targetdb.Cadence)
+                                .where((targetdb.Field.field_id == fieldid) &
+                                        (targetdb.Version.plan == plan) &
+                                        (targetdb.Cadence.label == cadence)))
+        print("loaded", fieldid_inst)
+    else:
+        cadenceDB = targetdb.Cadence()
+        try:
+            dbCadence = cadenceDB.get(label=cadence).pk
+        except:
+            print(f"Cadence with label {cadence} does not exist.")
+        print(f"would load {fieldid} {cadence}")
+
     n_exp = head['NEXP']
 
     roboIDs = design['robotID']
     holeIDs = design['holeID']
-    desmode_label = desmode_labels[0]
+    # desmode_label = desmode_labels[0]
 
     if toggle:
         design_inst2 = fits.open(field_file.replace(".fits", "_toggled.fits"))[1].data
@@ -606,8 +638,11 @@ def field_from_file(field_file, plan, toggle=False):
         roboIDs2 = design2['robotID']
         holeIDs2 = design2['holeID']
 
+    raw = 0
+    toggled = 0
     for i in range(n_exp):
-        if toggle and i % 2 == 1:
+        if toggle and i % 2 == 1 and not dry:
+            toggled += 1
             design_id = make_design_assignments_targetdb(
                 plan=ver_inst,
                 fieldid=fieldid_inst,
@@ -626,7 +661,10 @@ def field_from_file(field_file, plan, toggle=False):
                 fiber_pks=fiber_pks,
                 idtype='carton_to_target',
                 return_design_id=True)
-        else:
+        elif toggle and i % 2 == 1 and dry:
+            toggled += 1
+        elif not dry:
+            raw += 1
             design_id = make_design_assignments_targetdb(
                 plan=ver_inst,
                 fieldid=fieldid_inst,
@@ -645,6 +683,9 @@ def field_from_file(field_file, plan, toggle=False):
                 fiber_pks=fiber_pks,
                 idtype='carton_to_target',
                 return_design_id=True)
+        else:
+            raw += 1
+    print(f"Raw exposures: {raw}, Toggled exposures: {toggled}")
 
 
 class TargetdbFieldIDs(object):
